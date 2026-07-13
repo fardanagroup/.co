@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>World Clock</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <h1>🌍 World Clock</h1>
+    <p class="subtitle">Current time across major time zones</p>
+  </header>
+
+  <main id="clocks" class="clocks-grid"></main>
+
+  <footer>
+    <p>Updates every second &bull; Times shown in 24-hour format</p>
+  </footer>
+
+  <script>
+    const zones = [
+      { label: "Jakarta",       tz: "Asia/Jakarta" },
+      { label: "Singapore",     tz: "Asia/Singapore" },
+      { label: "Tokyo",         tz: "Asia/Tokyo" },
+      { label: "Dubai",         tz: "Asia/Dubai" },
+      { label: "London",        tz: "Europe/London" },
+      { label: "Paris",         tz: "Europe/Paris" },
+      { label: "New York",      tz: "America/New_York" },
+      { label: "Los Angeles",   tz: "America/Los_Angeles" },
+      { label: "Sydney",        tz: "Australia/Sydney" },
+    ];
+
+    const container = document.getElementById("clocks");
+
+    // Build DOM once and cache per-timezone formatters
+    const cards = zones.map(({ label, tz }) => {
+      const card = document.createElement("div");
+      card.className = "clock-card";
+
+      const city = document.createElement("div");
+      city.className = "city";
+      city.textContent = label;
+
+      const time = document.createElement("div");
+      time.className = "time";
+
+      const date = document.createElement("div");
+      date.className = "date";
+
+      const offset = document.createElement("div");
+      offset.className = "offset";
+
+      card.append(city, time, date, offset);
+      container.appendChild(card);
+
+      return {
+        tz,
+        timeEl: time,
+        dateEl: date,
+        offsetEl: offset,
+        timeFmt: new Intl.DateTimeFormat("en-GB", {
+          timeZone: tz,
+          hour: "2-digit", minute: "2-digit", second: "2-digit",
+          hour12: false,
+        }),
+        dateFmt: new Intl.DateTimeFormat("en-GB", {
+          timeZone: tz,
+          weekday: "short", year: "numeric", month: "short", day: "numeric",
+        }),
+        offsetFmt: new Intl.DateTimeFormat("en-US", {
+          timeZone: tz,
+          timeZoneName: "longOffset",
+        }),
+        cachedOffset: null,
+        lastDateStr: null,
+      };
+    });
+
+    function getOffsetString(card, now) {
+      // Offset only changes at DST boundaries; re-compute only when the date changes
+      const dateStr = card.dateFmt.format(now);
+      if (dateStr !== card.lastDateStr) {
+        card.lastDateStr = dateStr;
+        const parts = card.offsetFmt.formatToParts(now);
+        const tzPart = parts.find(p => p.type === "timeZoneName");
+        // tzPart.value is like "GMT+07:00" or "GMT-05:00"; normalise to "UTC±HH:MM"
+        card.cachedOffset = tzPart
+          ? tzPart.value.replace("GMT", "UTC")
+          : "UTC";
+      }
+      return card.cachedOffset;
+    }
+
+    function tick() {
+      const now = new Date();
+      cards.forEach((card) => {
+        card.timeEl.textContent = card.timeFmt.format(now);
+        card.dateEl.textContent = card.dateFmt.format(now);
+        card.offsetEl.textContent = getOffsetString(card, now);
+      });
+    }
+
+    tick();
+    setInterval(tick, 1000);
+  </script>
+</body>
+</html>
